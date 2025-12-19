@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Arabic Typing Master | مدرب الطباعة</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        
+        /* --- Keyboard Styling (From Design) --- */
+        .kb-key {
+            transition: all 0.1s;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            user-select: none;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.1);
+            height: 3.5rem; /* h-14 equivalent */
+            background-color: white;
+        }
+        
+        /* Active State (Pressed) */
+        .kb-key:active, .key-pressed {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 rgba(0,0,0,0.1);
+            filter: brightness(0.9);
+            border-color: #3b82f6 !important;
+        }
+
+        /* Guide Highlight (Next key to press) */
+        .key-guide {
+            background-color: #fbbf24 !important; /* Amber-400 */
+            border-color: #d97706 !important;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        /* Specific Colors */
+        .bg-key-blue-light { background-color: #dbeafe; } 
+        .bg-key-cyan { background-color: #cffafe; }
+        .bg-key-pink { background-color: #fce7f3; }
+        .bg-key-green-lime { background-color: #dcfce7; }
+        .bg-key-blue-med { background-color: #bfdbfe; }
+        .bg-key-yellow { background-color: #fef9c3; }
+        .bg-key-green-light { background-color: #d1fae5; }
+        .bg-key-red-light { background-color: #ffe4e6; }
+        
+        /* Text Feedback */
+        .char-correct { background-color: #bbf7d0; } 
+        .char-incorrect { background-color: #fecaca; } 
+        .char-current { background-color: #fef08a; border-bottom: 2px solid orange; }
+
+        /* Labels */
+        .en-label { position: absolute; top: 4px; left: 8px; font-weight: bold; font-size: 0.8rem; }
+        .ar-label { position: absolute; bottom: 4px; right: 8px; font-weight: bold; font-size: 1.1rem; }
+        .shift-label { position: absolute; top: 4px; right: 8px; font-size: 0.7rem; color: #666; }
+    </style>
+</head>
+<body class="min-h-screen bg-gray-100 text-gray-800">
+
+    <header class="bg-blue-600 text-white shadow-md z-10 relative">
+        <div class="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
+            <h1 class="text-2xl font-bold">مدرب الطباعة العربية</h1>
+            <nav class="flex gap-6">
+                <button onclick="switchTab('learn')" id="btn-learn" class="font-bold border-b-2 border-white pb-1">تعلم</button>
+                <button onclick="switchTab('game')" id="btn-game" class="opacity-80 hover:opacity-100">لعبة</button>
+            </nav>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 py-6">
+        
+        <div id="tab-learn">
+            
+            <div class="bg-white rounded-lg shadow p-4 mb-6 flex flex-wrap gap-6 justify-between items-center">
+                <div class="flex gap-2">
+                    <button onclick="setLength('short')" class="len-btn px-4 py-2 rounded bg-blue-600 text-white text-sm" data-len="short">نص قصير</button>
+                    <button onclick="setLength('medium')" class="len-btn px-4 py-2 rounded bg-gray-200 text-sm" data-len="medium">متوسط</button>
+                    <button onclick="setLength('long')" class="len-btn px-4 py-2 rounded bg-gray-200 text-sm" data-len="long">طويل</button>
+                </div>
+                
+                <div class="flex gap-6 text-center">
+                    <div>
+                        <p class="text-xs text-gray-500">السرعة (WPM)</p>
+                        <p class="text-xl font-bold text-blue-600" id="stat-wpm">0</p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-gray-500">الدقة</p>
+                        <p class="text-xl font-bold text-green-600"><span id="stat-acc">100</span>%</p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-gray-500">الوقت</p>
+                        <p class="text-xl font-bold text-gray-700" id="stat-time">0s</p>
+                    </div>
+                </div>
+
+                <div class="flex gap-3">
+                    <label class="flex items-center gap-2 cursor-pointer text-sm">
+                        <input type="checkbox" id="chk-convert" checked>
+                        <span>تحويل تلقائي</span>
+                    </label>
+                    <button onclick="startLearning()" class="bg-green-600 text-white px-6 py-2 rounded hover:bg-green-700 font-bold shadow">ابدأ تمرين جديد</button>
+                </div>
+            </div>
+
+            <div id="learn-area" class="hidden">
+                <div id="target-text-display" class="bg-white border-2 border-gray-200 p-6 rounded-lg mb-4 text-2xl leading-loose text-right shadow-inner min-h-[100px]" dir="rtl"></div>
+
+                <textarea id="typing-input" 
+                    class="w-full p-4 border-2 border-blue-300 rounded-lg text-2xl text-right focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 shadow mb-6" 
+                    rows="2" 
+                    placeholder="ضع المؤشر هنا وابدأ الكتابة..." 
+                    dir="rtl"></textarea>
+
+                <div class="bg-white rounded-xl shadow-lg p-3 border border-gray-200 max-w-5xl mx-auto overflow-hidden">
+                    <div id="keyboard-container" class="flex flex-col gap-2" dir="ltr"></div>
+                </div>
+            </div>
+            
+            <div id="learn-placeholder" class="text-center py-20 text-gray-500">
+                <p class="text-xl">اختر طول النص واضغط "ابدأ تمرين جديد"</p>
+            </div>
+        </div>
+
+        <div id="tab-game" class="hidden">
+            <div class="bg-white rounded shadow-md p-6 max-w-4xl mx-auto">
+                <div id="game-menu" class="text-center py-10">
+                    <h3 class="text-2xl text-gray-700 mb-2">تحدي الكلمات المتساقطة</h3>
+                    <div class="bg-blue-50 inline-block px-8 py-4 rounded-lg mb-8">
+                        <p class="text-sm text-gray-500">أعلى نتيجة</p>
+                        <p class="text-4xl font-bold text-blue-600" id="high-score-display">0</p>
+                    </div>
+                    <div class="mb-8">
+                        <label class="block mb-2 font-bold">اختر السرعة</label>
+                        <select id="game-speed" class="p-3 border rounded w-48 text-center bg-gray-50">
+                            <option value="3000">مبتدئ (بطيء)</option>
+                            <option value="2000" selected>متوسط</option>
+                            <option value="1200">محترف (سريع)</option>
+                        </select>
+                    </div>
+                    <button onclick="startGame()" class="bg-blue-600 text-white px-10 py-3 rounded-full text-xl font-bold shadow-lg hover:bg-blue-700 hover:scale-105 transition">ابدأ اللعبة</button>
+                </div>
+
+                <div id="game-active" class="hidden">
+                    <div class="flex justify-between items-center mb-4">
+                        <div class="text-2xl font-bold text-gray-700">النقاط: <span id="game-score" class="text-blue-600">0</span></div>
+                        <button onclick="endGame()" class="bg-red-500 text-white px-4 py-2 rounded hover:bg-red-600 text-sm">إنهاء</button>
+                    </div>
+                    
+                    <div class="relative bg-gradient-to-b from-blue-100 to-white border-2 border-blue-200 rounded-lg h-96 mb-4 overflow-hidden shadow-inner" id="game-canvas">
+                        </div>
+
+                    <input type="text" id="game-input" 
+                        class="w-full p-4 border-2 border-blue-400 rounded text-2xl text-right focus:outline-none focus:ring-2 focus:ring-blue-300" 
+                        dir="rtl" 
+                        placeholder="اكتب الكلمة هنا بسرعة..." 
+                        autocomplete="off">
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <div id="modal-highscore" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-white rounded-lg shadow-2xl p-8 max-w-sm w-full text-center transform scale-100">
+            <div class="text-5xl mb-4">🏆</div>
+            <h2 class="text-2xl font-bold mb-2 text-gray-800">رقم قياسي جديد!</h2>
+            <p class="text-4xl font-bold text-blue-600 mb-6"><span id="modal-score">0</span></p>
+            <button onclick="closeModal()" class="w-full bg-blue-600 text-white py-3 rounded hover:bg-blue-700 font-bold">رائع!</button>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA & CONFIG ---
+        const arabicTexts = {
+            short: ['العلم نور والجهل ظلام', 'الوقت كالسيف إن لم تقطعه قطعك', 'الصبر مفتاح الفرج', 'من جد وجد ومن زرع حصد'],
+            medium: ['القراءة غذاء الروح وتفتح آفاق المعرفة أمام الإنسان', 'النجاح لا يأتي بالصدفة بل هو نتاج عمل شاق ومثابرة مستمرة', 'التكنولوجيا سلاح ذو حدين يجب استخدامه بحكمة'],
+            long: ['اللغة العربية هي لغة القرآن الكريم وهي من أقدم اللغات الحية في العالم وتتميز بجمال مفرداتها ودقة تعابيرها وبلاغتها الفريدة التي تعجز اللغات الأخرى عن مجاراتها', 'التعليم هو الركيزة الأساسية التي تبنى عليها الأمم وتزدهر بها الشعوب فهو ينمي العقل ويصقل الموهبة ويعد الأجيال القادمة لبناء مستقبل أفضل']
+        };
+
+        const gameWordsList = ['كتاب', 'قلم', 'بحر', 'شمس', 'قمر', 'أرض', 'سماء', 'نجم', 'بيت', 'باب', 'علم', 'عمل', 'أمل', 'حب', 'خير', 'سلام', 'وطن', 'مطر', 'شجر', 'زهر'];
+
+        // Key Mapping (English Key -> Arabic Char)
+        const keyMap = {
+            '`': 'ذ', 'q': 'ض', 'w': 'ص', 'e': 'ث', 'r': 'ق', 't': 'ف', 'y': 'غ', 'u': 'ع', 'i': 'ه', 'o': 'خ', 'p': 'ح', '[': 'ج', ']': 'د',
+            'a': 'ش', 's': 'س', 'd': 'ي', 'f': 'ب', 'g': 'ل', 'h': 'ا', 'j': 'ت', 'k': 'ن', 'l': 'م', ';': 'ك', '\'': 'ط',
+            'z': 'ئ', 'x': 'ء', 'c': 'ؤ', 'v': 'ر', 'b': 'لا', 'n': 'ى', 'm': 'ة', ',': 'و', '.': 'ز', '/': 'ظ',
+            '~': 'ّ', 'Q': 'َ', 'W': 'ً', 'E': 'ُ', 'R': 'ٌ', 'T': ' لإ', 'Y': 'إ', 'U': '‘', 'I': '÷', 'O': '×', 'P': '؛', '{': '<', '}': '>',
+            'A': 'ِ', 'S': 'ٍ', 'D': '[', 'F': ']', 'G': 'لأ', 'H': 'أ', 'J': 'ـ', 'K': '،', 'L': '/', ':': ':', '"': '"',
+            'Z': '~', 'X': 'ْ', 'C': '}', 'V': '{', 'B': 'لآ', 'N': 'آ', 'M': '’', '<': ',', '>': '.', '?': '؟'
+        };
+
+        // Keyboard Layout Definition (Colors & structure from screenshot)
+        const layoutRows = [
+            [
+                { en: '`', ar: 'ذ', shift: '~', class: 'bg-key-cyan', code: 'Backquote' }, { en: '1', ar: '1', shift: '!', class: 'bg-key-cyan', code: 'Digit1' }, { en: '2', ar: '2', shift: '@', class: 'bg-key-cyan', code: 'Digit2' }, { en: '3', ar: '3', shift: '#', class: 'bg-key-cyan', code: 'Digit3' }, { en: '4', ar: '4', shift: '$', class: 'bg-key-cyan', code: 'Digit4' }, { en: '5', ar: '5', shift: '%', class: 'bg-key-cyan', code: 'Digit5' }, { en: '6', ar: '6', shift: '^', class: 'bg-key-cyan', code: 'Digit6' }, { en: '7', ar: '7', shift: '&', class: 'bg-key-cyan', code: 'Digit7' }, { en: '8', ar: '8', shift: '*', class: 'bg-key-cyan', code: 'Digit8' }, { en: '9', ar: '9', shift: ')', class: 'bg-key-cyan', code: 'Digit9' }, { en: '0', ar: '0', shift: '(', class: 'bg-key-cyan', code: 'Digit0' }, { en: '-', ar: '-', shift: '_', class: 'bg-key-cyan', code: 'Minus' }, { en: '=', ar: '=', shift: '+', class: 'bg-key-cyan', code: 'Equal' }, { en: 'Bksp', ar: '', class: 'bg-key-blue-light w-16', code: 'Backspace', type: 'mod' }
+            ],
+            [
+                { en: 'Tab', ar: '', class: 'bg-key-blue-light w-16', code: 'Tab', type: 'mod' }, { en: 'Q', ar: 'ض', shift: 'َ', class: 'bg-key-cyan', code: 'KeyQ' }, { en: 'W', ar: 'ص', shift: 'ً', class: 'bg-key-pink', code: 'KeyW' }, { en: 'E', ar: 'ث', shift: 'ُ', class: 'bg-key-green-lime', code: 'KeyE' }, { en: 'R', ar: 'ق', shift: 'ٌ', class: 'bg-key-blue-med', code: 'KeyR' }, { en: 'T', ar: 'ف', shift: 'لإ', class: 'bg-key-blue-med', code: 'KeyT' }, { en: 'Y', ar: 'غ', shift: 'إ', class: 'bg-key-yellow', code: 'KeyY' }, { en: 'U', ar: 'ع', shift: '‘', class: 'bg-key-yellow', code: 'KeyU' }, { en: 'I', ar: 'ه', shift: '÷', class: 'bg-key-green-light', code: 'KeyI' }, { en: 'O', ar: 'خ', shift: '×', class: 'bg-key-red-light', code: 'KeyO' }, { en: 'P', ar: 'ح', shift: '؛', class: 'bg-key-blue-light', code: 'KeyP' }, { en: '[', ar: 'ج', shift: '<', class: 'bg-key-blue-light', code: 'BracketLeft' }, { en: ']', ar: 'د', shift: '>', class: 'bg-key-blue-light', code: 'BracketRight' }, { en: '\\', ar: '\\', class: 'bg-key-blue-light', code: 'Backslash' }
+            ],
+            [
+                { en: 'Caps', ar: '', class: 'bg-key-blue-light w-20', code: 'CapsLock', type: 'mod' }, { en: 'A', ar: 'ش', shift: 'ِ', class: 'bg-key-cyan', code: 'KeyA' }, { en: 'S', ar: 'س', shift: 'ٍ', class: 'bg-key-pink', code: 'KeyS' }, { en: 'D', ar: 'ي', shift: '[', class: 'bg-key-green-lime', code: 'KeyD' }, { en: 'F', ar: 'ب', shift: ']', class: 'bg-key-blue-med', code: 'KeyF' }, { en: 'G', ar: 'ل', shift: 'لأ', class: 'bg-key-blue-med', code: 'KeyG' }, { en: 'H', ar: 'ا', shift: 'أ', class: 'bg-key-yellow', code: 'KeyH' }, { en: 'J', ar: 'ت', shift: 'ـ', class: 'bg-key-yellow', code: 'KeyJ' }, { en: 'K', ar: 'ن', shift: '،', class: 'bg-key-green-light', code: 'KeyK' }, { en: 'L', ar: 'م', shift: '/', class: 'bg-key-red-light', code: 'KeyL' }, { en: ';', ar: 'ك', shift: ':', class: 'bg-key-blue-light', code: 'Semicolon' }, { en: '\'', ar: 'ط', shift: '"', class: 'bg-key-blue-light', code: 'Quote' }, { en: 'Enter', ar: '', class: 'bg-key-blue-light flex-grow', code: 'Enter', type: 'mod' }
+            ],
+            [
+                { en: 'Shift', ar: '', class: 'bg-key-blue-light w-24', code: 'ShiftLeft', type: 'mod' }, { en: 'Z', ar: 'ئ', shift: '~', class: 'bg-key-cyan', code: 'KeyZ' }, { en: 'X', ar: 'ء', shift: 'ْ', class: 'bg-key-pink', code: 'KeyX' }, { en: 'C', ar: 'ؤ', shift: '}', class: 'bg-key-green-lime', code: 'KeyC' }, { en: 'V', ar: 'ر', shift: '{', class: 'bg-key-blue-med', code: 'KeyV' }, { en: 'B', ar: 'لا', shift: 'لآ', class: 'bg-key-blue-med', code: 'KeyB' }, { en: 'N', ar: 'ى', shift: 'آ', class: 'bg-key-yellow', code: 'KeyN' }, { en: 'M', ar: 'ة', shift: '’', class: 'bg-key-yellow', code: 'KeyM' }, { en: ',', ar: 'و', shift: ',', class: 'bg-key-green-light', code: 'Comma' }, { en: '.', ar: 'ز', shift: '.', class: 'bg-key-red-light', code: 'Period' }, { en: '/', ar: 'ظ', shift: '؟', class: 'bg-key-blue-light', code: 'Slash' }, { en: 'Shift', ar: '', class: 'bg-key-blue-light flex-grow', code: 'ShiftRight', type: 'mod' }
+            ],
+            [
+                 { en: 'Space', ar: '', class: 'bg-blue-50 w-full', code: 'Space', type: 'mod' }
+            ]
+        ];
+
+        // Lookup map for Key Highlighting (Arabic Char -> Code)
+        const arToCodeMap = {};
+        layoutRows.flat().forEach(k => {
+            if(k.ar) arToCodeMap[k.ar] = k.code;
+        });
+        arToCodeMap[' '] = 'Space';
+
+        // --- STATE ---
+        let state = {
+            tab: 'learn',
+            len: 'short',
+            text: '',
+            typed: '',
+            startTime: null,
+            errors: 0,
+            timer: null,
+            // Game
+            gameActive: false,
+            score: 0,
+            highScore: parseInt(localStorage.getItem('ar_highscore') || 0),
+            words: [],
+            gameLoop: null,
+            speed: 2000
+        };
+
+        // --- INIT ---
+        window.onload = () => {
+            renderKeyboard();
+            document.getElementById('high-score-display').innerText = state.highScore;
+            
+            // Listeners
+            document.addEventListener('keydown', handlePhysicalKey);
+            document.addEventListener('keyup', (e) => {
+                 const keyDiv = document.getElementById(`key-${e.code}`);
+                 if (keyDiv) keyDiv.classList.remove('key-pressed');
+            });
+            
+            const learnInput = document.getElementById('typing-input');
+            learnInput.addEventListener('input', handleLearnInput);
+            
+            const gameInput = document.getElementById('game-input');
+            gameInput.addEventListener('input', handleGameInput);
+        };
+
+        // --- TABS ---
+        function switchTab(t) {
+            state.tab = t;
+            document.querySelectorAll('main > div').forEach(d => d.classList.add('hidden'));
+            document.getElementById(`tab-${t}`).classList.remove('hidden');
+            
+            document.querySelectorAll('nav button').forEach(b => {
+                b.classList.remove('border-b-2', 'border-white', 'pb-1');
+                b.classList.add('opacity-80');
+            });
+            document.getElementById(`btn-${t}`).classList.remove('opacity-80');
+            document.getElementById(`btn-${t}`).classList.add('border-b-2', 'border-white', 'pb-1');
+
+            if(t === 'game') endGame();
+        }
+
+        // --- RENDER KEYBOARD ---
+        function renderKeyboard() {
+            const container = document.getElementById('keyboard-container');
+            container.innerHTML = '';
+            layoutRows.forEach(row => {
+                const rowDiv = document.createElement('div');
+                rowDiv.className = "flex gap-1 w-full";
+                row.forEach(k => {
+                    const keyDiv = document.createElement('div');
+                    let cls = `kb-key rounded border border-gray-300 ${k.class || 'bg-white'}`;
+                    if(!k.class?.includes('w-')) cls += " flex-1";
+                    
+                    keyDiv.className = cls;
+                    keyDiv.id = `key-${k.code}`;
+                    
+                    if(k.type === 'mod') {
+                        keyDiv.innerHTML = `<span class="font-bold text-xs m-auto">${k.en}</span>`;
+                    } else {
+                        keyDiv.innerHTML = `
+                            <span class="en-label">${k.en}</span>
+                            ${k.shift ? `<span class="shift-label">${k.shift}</span>` : ''}
+                            <span class="ar-label">${k.ar}</span>
+                        `;
+                    }
+                    rowDiv.appendChild(keyDiv);
+                });
+                container.appendChild(rowDiv);
+            });
+        }
+
+        // --- LEARN MODE ---
+        function setLength(l) {
+            state.len = l;
+            document.querySelectorAll('.len-btn').forEach(b => {
+                b.className = `len-btn px-4 py-2 rounded text-sm ${b.dataset.len === l ? 'bg-blue-600 text-white' : 'bg-gray-200'}`;
+            });
+        }
+
+        function startLearning() {
+            const pool = arabicTexts[state.len];
+            state.text = pool[Math.floor(Math.random() * pool.length)];
+            state.typed = '';
+            state.errors = 0;
+            state.startTime = null;
+            clearInterval(state.timer);
+            
+            // UI Reset
+            document.getElementById('learn-placeholder').classList.add('hidden');
+            document.getElementById('learn-area').classList.remove('hidden');
+            document.getElementById('typing-input').value = '';
+            document.getElementById('typing-input').disabled = false;
+            document.getElementById('typing-input').focus();
+            document.getElementById('stat-wpm').innerText = '0';
+            document.getElementById('stat-acc').innerText = '100';
+            document.getElementById('stat-time').innerText = '0s';
+
+            renderTargetText();
+            highlightNextKey();
+        }
+
+        function handlePhysicalKey(e) {
+            const keyDiv = document.getElementById(`key-${e.code}`);
+            if(keyDiv) keyDiv.classList.add('key-pressed');
+        }
+
+        function handleLearnInput(e) {
+            // Start timer on first char
+            if (!state.startTime) {
+                state.startTime = Date.now();
+                state.timer = setInterval(() => {
+                    const sec = Math.floor((Date.now() - state.startTime) / 1000);
+                    document.getElementById('stat-time').innerText = sec + 's';
+                    calcStats();
+                }, 1000);
+            }
+
+            const input = e.target;
+            const autoConvert = document.getElementById('chk-convert').checked;
+            
+            // Auto Convert Logic (English -> Arabic)
+            if (autoConvert && e.inputType === 'insertText' && e.data) {
+                const char = e.data;
+                const mapped = keyMap[char] || keyMap[char.toLowerCase()];
+                if (mapped) {
+                    const start = input.selectionStart;
+                    const val = input.value;
+                    input.value = val.slice(0, start - 1) + mapped + val.slice(start);
+                    input.selectionStart = input.selectionEnd = start;
+                }
+            }
+
+            const val = input.value;
+            
+            // Error Checking
+            if (val.length > state.typed.length) {
+                // User added char
+                const idx = val.length - 1;
+                if (val[idx] !== state.text[idx]) {
+                    state.errors++;
+                }
+            }
+            
+            state.typed = val;
+            renderTargetText();
+            calcStats();
+            highlightNextKey();
+
+            // Completion
+            if (state.typed === state.text) {
+                clearInterval(state.timer);
+                input.disabled = true;
+                // Remove Guide
+                document.querySelectorAll('.key-guide').forEach(k => k.classList.remove('key-guide'));
+                alert(`أحسنت! \nالسرعة: ${document.getElementById('stat-wpm').innerText} WPM\nالدقة: ${document.getElementById('stat-acc').innerText}%`);
+            }
+        }
+
+        function renderTargetText() {
+            const div = document.getElementById('target-text-display');
+            div.innerHTML = '';
+            state.text.split('').forEach((char, i) => {
+                const s = document.createElement('span');
+                s.innerText = char;
+                if (i < state.typed.length) {
+                    s.className = state.typed[i] === char ? 'char-correct' : 'char-incorrect';
+                } else if (i === state.typed.length) {
+                    s.className = 'char-current';
+                }
+                div.appendChild(s);
+            });
+        }
+
+        function highlightNextKey() {
+            // Remove old guide
+            document.querySelectorAll('.key-guide').forEach(k => k.classList.remove('key-guide'));
+            
+            if (state.typed.length < state.text.length) {
+                const nextChar = state.text[state.typed.length];
+                const code = arToCodeMap[nextChar];
+                if (code) {
+                    const el = document.getElementById(`key-${code}`);
+                    if(el) el.classList.add('key-guide');
+                }
+            }
+        }
+
+        function calcStats() {
+            if(!state.startTime) return;
+            const mins = (Date.now() - state.startTime) / 60000;
+            const wpm = Math.round((state.typed.length / 5) / (mins || 1)); // Standard: 5 chars = 1 word
+            document.getElementById('stat-wpm').innerText = wpm;
+            
+            const total = state.typed.length;
+            const acc = total === 0 ? 100 : Math.round(((total - state.errors) / total) * 100);
+            document.getElementById('stat-acc').innerText = Math.max(0, acc);
+        }
+
+        // --- GAME MODE ---
+        function startGame() {
+            state.gameActive = true;
+            state.score = 0;
+            state.words = [];
+            state.speed = parseInt(document.getElementById('game-speed').value);
+            
+            document.getElementById('game-menu').classList.add('hidden');
+            document.getElementById('game-active').classList.remove('hidden');
+            document.getElementById('game-score').innerText = '0';
+            document.getElementById('game-input').value = '';
+            document.getElementById('game-input').focus();
+
+            // Spawn loop
+            state.gameLoop = setInterval(() => {
+                if(!state.gameActive) return;
+                spawnWord();
+            }, state.speed);
+
+            // Physics loop
+            requestAnimationFrame(gameTick);
+        }
+
+        function spawnWord() {
+            const text = gameWordsList[Math.floor(Math.random() * gameWordsList.length)];
+            const el = document.createElement('div');
+            el.innerText = text;
+            el.className = "absolute text-2xl font-bold text-blue-800 bg-white/80 px-3 py-1 rounded shadow";
+            el.style.left = Math.random() * 80 + '%';
+            el.style.top = '-40px';
+            document.getElementById('game-canvas').appendChild(el);
+            
+            state.words.push({ el, text, top: -40, speed: 1 + Math.random() });
+        }
+
+        function gameTick() {
+            if(!state.gameActive) return;
+            
+            state.words.forEach((w, i) => {
+                w.top += w.speed;
+                w.el.style.top = w.top + 'px';
+                
+                // Hit bottom
+                if(w.top > 380) {
+                    endGame(); // Game Over
+                }
+            });
+            
+            requestAnimationFrame(gameTick);
+        }
+
+        function handleGameInput(e) {
+            const val = e.target.value.trim();
+            const matchIdx = state.words.findIndex(w => w.text === val);
+            
+            if (matchIdx !== -1) {
+                // Correct
+                const w = state.words[matchIdx];
+                w.el.remove();
+                state.words.splice(matchIdx, 1);
+                state.score += 10;
+                document.getElementById('game-score').innerText = state.score;
+                e.target.value = '';
+                
+                // Increase difficulty slightly
+                state.words.forEach(w => w.speed += 0.1);
+            }
+        }
+
+        function endGame() {
+            state.gameActive = false;
+            clearInterval(state.gameLoop);
+            document.getElementById('game-canvas').innerHTML = '';
+            document.getElementById('game-active').classList.add('hidden');
+            document.getElementById('game-menu').classList.remove('hidden');
+            
+            if (state.score > state.highScore) {
+                state.highScore = state.score;
+                localStorage.setItem('ar_highscore', state.highScore);
+                document.getElementById('high-score-display').innerText = state.highScore;
+                document.getElementById('modal-score').innerText = state.score;
+                document.getElementById('modal-highscore').classList.remove('hidden');
+            }
+        }
+        
+        function closeModal() {
+            document.getElementById('modal-highscore').classList.add('hidden');
+        }
+
+    </script>
+</body>
+</html>
